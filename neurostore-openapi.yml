@@ -1005,7 +1005,7 @@ paths:
               - arm_kind
               - contrast_positive_facet
               - contrast_negative_facet
-              - contrast_shared_facet
+              - contrast_held_facet
               - species
               - spatial_scope
               - measure_type
@@ -3967,10 +3967,12 @@ components:
               $ref: '#/components/schemas/analysis-query-value'
             facet:
               $ref: '#/components/schemas/analysis-query-value'
-    analysis-query-contrast-shared:
+    analysis-query-contrast-held:
       description: >
-        Criteria on what both sides of the contrast carry: `facet` is a condition atom or
-        kind that cells on the positive and on the negative side both have.
+        Criteria on what the contrast holds fixed: `facet` is a condition atom or kind that
+        both sides' cells carry, that a cell held fixed for both sides carries, or that is true
+        of every condition of the analysis's tasks, and that is not a difference between the
+        sides.
       type: object
       additionalProperties: false
       minProperties: 1
@@ -4024,8 +4026,8 @@ components:
               $ref: '#/components/schemas/analysis-query-contrast-side'
             negative:
               $ref: '#/components/schemas/analysis-query-contrast-side'
-            shared:
-              $ref: '#/components/schemas/analysis-query-contrast-shared'
+            held:
+              $ref: '#/components/schemas/analysis-query-contrast-held'
             key:
               description: >
                 The contrast's identity key, `v3|kind|measure|task|baseline type|direction`
@@ -4589,7 +4591,7 @@ components:
               type: string
             direction:
               type: string
-            shared:
+            held:
               type: object
               properties:
                 facet:
