@@ -962,12 +962,13 @@ paths:
         list means any of its values, and `or` takes sub-queries. Text criteria match whole
         words, case-insensitively, with `*` for any run of characters and `?` for one; a
         pattern needs three consecutive letters or digits. A normalized criterion
-        (medical_condition, task, contrast.key, contrast.set) takes `ids`, the terms a
-        normalizer mapped the record's wording to, which match their descendants (a task
-        family its tasks, a family its contrast keys and sets) unless `descendants` is
-        false, and `text`, a pattern over the wording and the terms' labels; either may
-        match. Contrast keys and sets are directional: a term with `:reversed` is the
-        contrast stated the other way round. `when_unmapped` decides the analyses whose
+        (medical_condition, task) takes `ids`, the terms a normalizer mapped the record's
+        wording to, which match their descendants (a task family its tasks) unless
+        `descendants` is false, and `text`, a pattern over the wording and the terms'
+        labels; either may match. The contrast's identity key (`contrast.key`, study_schema's
+        `contrast_identity`: kind, measure, task, baseline type and direction) takes ids
+        only, with no hierarchy. `contrast.kind` and `contrast.direction` are filters on the
+        contrast's normalized kind and direction. `when_unmapped` decides the analyses whose
         record states the feature but maps none of it, excluded by default; a healthy
         group's condition, or a value read as an absence, is silent. An analysis whose
         record is silent on a criterion does not match
@@ -975,7 +976,11 @@ paths:
         are the studies with a selected analysis, a page at a time as on the list endpoints
         (all of them with `paginate: false`), each with as much as `detail` asks for: its
         selected analyses, how each matched every normalized criterion, and their
-        features; with `funnel` the response also says what each criterion dropped. `base_study_ids` or `study_ids` restrict everything to those
+        features; with `funnel` the response also says what each criterion dropped.
+        An analysis has a row of features for each extraction-record analysis that lists its
+        coordinate sets (usually one, so usually one item in `features`). It matches when any
+        of its rows matches every criterion, and counts once in `analysis_count`, the funnel
+        and the term counts; its `features` list an item for each of its rows. `base_study_ids` or `study_ids` restrict everything to those
         papers or studies, so an empty query with them returns their analyses' features.
       tags:
         - store
@@ -1003,8 +1008,7 @@ paths:
       description: >
         Each value of one field across the pipeline analyses' features, with its label,
         parent, children and synonyms and how many analyses and papers carry it, most
-        common first. A directional contrast key or set is listed in each direction it
-        occurs in.
+        common first.
       tags:
         - store
         - analyses
@@ -1018,16 +1022,18 @@ paths:
               - medical_condition
               - task
               - contrast_key
-              - contrast_set
+              - contrast_kind
+              - contrast_baseline_type
+              - contrast_direction
               - arm_kind
               - contrast_positive_facet
               - contrast_negative_facet
+              - contrast_held_facet
               - species
               - spatial_scope
               - measure_type
               - measure_family
               - details_type
-              - effect_kind
               - allocation
               - assignment_structure
               - blinding
@@ -3908,7 +3914,8 @@ components:
     analysis-query-normalized-ids:
       description: >
         Ids (an id, or a list of them, any of which may match), as
-        analysis-query-normalized without text. An analysis whose record states the
+        analysis-query-normalized without text or descendants: the vocabulary has no
+        hierarchy. An analysis whose record states the
         feature but maps none of it is excluded unless `when_unmapped` is `include`.
       oneOf:
         - $ref: '#/components/schemas/analysis-query-strings'
@@ -3922,8 +3929,6 @@ components:
               $ref: '#/components/schemas/analysis-query-ids'
             none:
               $ref: '#/components/schemas/analysis-query-ids'
-            descendants:
-              $ref: '#/components/schemas/analysis-query-descendants'
             when_unmapped:
               type: string
               enum:
@@ -3962,8 +3967,9 @@ components:
         their conditions' names); has_patients, has_healthy and medical_condition read the
         side's groups as the top-level criteria read the analysis's; `timepoint` is a
         timepoint's relation_to_intervention, `arm_kind` an arm's kind, and `facet` one of
-        the side's contrast-key facets (`valence:negative`, `~wording`, a baseline kind
-        such as `fixation`). A text criterion in its place is shorthand for its `name`.
+        the side's facets: a condition atom (`<axis>:<value>`, as `congruency:incongruent`)
+        or condition kind (`kind:rest`) the cells on this side carry and the other side's
+        do not. A text criterion in its place is shorthand for its `name`.
       oneOf:
         - $ref: '#/components/schemas/analysis-query-text'
         - type: object
@@ -3984,6 +3990,18 @@ components:
               $ref: '#/components/schemas/analysis-query-value'
             facet:
               $ref: '#/components/schemas/analysis-query-value'
+    analysis-query-contrast-held:
+      description: >
+        Criteria on what the contrast holds fixed: `facet` is a condition atom (never a kind)
+        that both sides' cells carry, that a cell held fixed for both sides carries, or that is
+        true of every condition of the analysis's tasks, and that is not a difference between
+        the sides.
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        facet:
+          $ref: '#/components/schemas/analysis-query-value'
     analysis-query:
       type: object
       additionalProperties: false
@@ -4031,17 +4049,30 @@ components:
               $ref: '#/components/schemas/analysis-query-contrast-side'
             negative:
               $ref: '#/components/schemas/analysis-query-contrast-side'
+            held:
+              $ref: '#/components/schemas/analysis-query-contrast-held'
             key:
               description: >
-                ns-pond's contrast keys (family|target|baseline), deterministic from the
-                record; `:reversed` for the contrast stated the other way round.
-              $ref: '#/components/schemas/analysis-query-normalized-ids'
-            set:
-              description: >
-                Contrast sets of one fit; `#n` for the set's stated direction,
-                `#n:reversed` for its reversed members.
+                The contrast's identity key, `v3|kind|measure|task|baseline type|direction`
+                (study_schema's `contrast_identity`), computed from the record.
               $ref: '#/components/schemas/analysis-query-normalized-ids'
             kind:
+              description: >
+                The contrast's kind (study_schema's `contrast_kind`): conjunction, correlation,
+                parametric, main_effect, group_by_condition, condition_interaction,
+                group_difference, condition_vs_baseline, condition_vs_condition or
+                no_contrast.
+              $ref: '#/components/schemas/analysis-query-value'
+            baseline_type:
+              description: >
+                none, implicit, rest, fixation, low_level_control or active_condition
+                (study_schema's `contrast_baseline_type`).
+              $ref: '#/components/schemas/analysis-query-value'
+            direction:
+              description: >
+                The contrast's direction against its kind's reference (study_schema's
+                `contrast_direction`): task>baseline, baseline>task, patients>controls,
+                controls>patients, positive, negative, or none.
               $ref: '#/components/schemas/analysis-query-value'
             groups:
               description: between (more than one group) or within (one group).
@@ -4098,6 +4129,9 @@ components:
           description: A connectivity analysis's details; regions by their names.
           properties:
             connectivity_method:
+              description: >
+                The method the record's `ConnectivityDetails` gives, lower-cased. An analysis
+                with no connectivity details (most of them) is silent on it.
               $ref: '#/components/schemas/analysis-query-value'
             inference_target:
               $ref: '#/components/schemas/analysis-query-value'
@@ -4431,8 +4465,81 @@ components:
                         With `features`, when they were last written. Every re-ingest of the
                         paper rewrites them, changed or not.
                     features:
-                      $ref: '#/components/schemas/analysis-features'
+                      type: array
+                      description: >
+                        One item for each of the analysis's rows, ordered by the record
+                        analysis's local id.
+                      items:
+                        $ref: '#/components/schemas/analysis-features'
 
+    analysis-contrast-cell:
+      type: object
+      properties:
+        sign:
+          type: string
+          nullable: true
+          enum:
+            - positive
+            - negative
+          description: positive or negative for the side the cell entered; null for a cell held fixed.
+        term:
+          type: string
+        term_type:
+          type: string
+          enum:
+            - categorical
+            - continuous
+        level:
+          type: string
+          nullable: true
+        label:
+          type: string
+          nullable: true
+        conditions:
+          type: array
+          items:
+            type: object
+            properties:
+              name:
+                type: string
+              kind:
+                type: string
+                nullable: true
+              atoms:
+                type: array
+                description: The condition's `condition_atom` entries, `<axis>:<value>`.
+                items:
+                  type: string
+        groups:
+          type: array
+          items:
+            type: object
+            properties:
+              name:
+                type: string
+              healthy:
+                type: boolean
+                nullable: true
+              medical_condition:
+                type: array
+                items:
+                  type: string
+        timepoints:
+          type: array
+          items:
+            type: string
+        arms:
+          type: array
+          items:
+            type: string
+        regions:
+          type: array
+          items:
+            type: string
+        covariate:
+          type: string
+          nullable: true
+          description: For a continuous term, the assessment or term the slope is on.
     analysis-features:
       type: object
       description: >
@@ -4504,15 +4611,26 @@ components:
                   type: array
                   items:
                     type: string
-            set:
+            kind:
+              type: string
+            baseline_type:
+              type: string
+            direction:
+              type: string
+            held:
               type: object
               properties:
-                ids:
+                facet:
                   type: array
                   items:
                     type: string
-            kind:
-              type: string
+            cells:
+              type: array
+              description: >
+                The cells of the effect, resolved from the record: which way each entered the
+                contrast, the model term and level, and what the level carries.
+              items:
+                $ref: '#/components/schemas/analysis-contrast-cell'
             groups:
               type: string
               enum:
@@ -6690,7 +6808,8 @@ components:
             Run an analysis query over the annotation's studyset and write its result into
             the notes: `column` (boolean) is true for each analysis the query selects and
             false for every other, and each of `feature_columns` (string) carries that
-            analysis's feature, or null where its record says nothing. The annotation's
+            analysis's feature, or null where its record says nothing; an analysis whose rows
+            differ has their distinct values joined by commas. The annotation's
             `metadata.analysis_queries.<column>` keeps the selection frozen: the canonical
             query, the selected analysis ids, the normalizers and fits (`mapping_tools`)
             their features came from, and when.
@@ -6710,7 +6829,6 @@ components:
                   - task
                   - contrast
                   - contrast_key
-                  - contrast_set
                   - spatial_scope
                   - measure_type
                   - n
