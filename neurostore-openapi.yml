@@ -405,6 +405,16 @@ paths:
             type: array
             items:
               type: string
+        - name: parse_id
+          in: query
+          description: >
+            Filter results by coordinate parse: a stored parse (its own parse_id) and the
+            extraction records read from it.
+          required: false
+          schema:
+            type: array
+            items:
+              type: string
         - name: version
           in: query
           description: Filter results by pipeline config version
@@ -477,6 +487,16 @@ paths:
         - name: study_id
           in: query
           description: Filter results by base study ID
+          required: false
+          schema:
+            type: array
+            items:
+              type: string
+        - name: parse_id
+          in: query
+          description: >
+            Filter results by coordinate parse: a stored parse (its own parse_id) and the
+            extraction records read from it.
           required: false
           schema:
             type: array
@@ -5485,7 +5505,18 @@ components:
           type: string
           format: date-time
         file_inputs:
-          type: object
+          description: The pipeline's inputs; a study_schema record lists the parse and parsed paper it read.
+          nullable: true
+          oneOf:
+            - type: object
+            - type: array
+              items:
+                type: object
+        parse_id:
+          type: string
+          nullable: true
+          readOnly: true
+          description: A stored coordinate parse's own parse_id, or the parse a study_schema extraction record read.
         result_data:
           type: object
         status:
