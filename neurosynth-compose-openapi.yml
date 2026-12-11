@@ -669,6 +669,7 @@ paths:
         name: job_id
         in: path
         required: true
+        description: The job's opaque id, as returned in `job_id` when the job was submitted.
     get:
       summary: Get status and logs for a meta-analysis job
       responses:
@@ -1679,10 +1680,16 @@ components:
       properties:
         timestamp:
           type: number
-          description: Epoch timestamp returned by the compose runner.
+          nullable: true
+          description: Epoch timestamp, in milliseconds, of the log event.
         message:
           type: string
-          description: Log message emitted by the compose runner.
+          description: |-
+            The log event, as a JSON-encoded object: `message` is the event name
+            (for example `workflow.start`), and the object may also carry
+            `meta_analysis_id`, `result_url` and `error`. No other details of the
+            runner's log line are returned. A log line that is only an event name
+            is returned as that name.
     meta-analysis-job-response:
       title: meta-analysis-job-response
       type: object
@@ -1691,51 +1698,53 @@ components:
       properties:
         job_id:
           type: string
-          description: Identifier returned by the compose runner service.
+          description: |-
+            Opaque identifier of the job, used to poll
+            `/meta-analysis-jobs/{job_id}`. Treat it as an opaque string: its
+            format is not part of the API.
         meta_analysis_id:
           type: string
           description: Identifier of the meta-analysis that was submitted.
-        artifact_prefix:
-          type: string
-          description: Artifact key prefix for logs and outputs.
         status:
           type: string
-          description: Latest known status reported by the compose runner.
+          description: Latest known status of the job, such as SUBMITTED, RUNNING, SUCCEEDED, FAILED, TIMED_OUT or ABORTED.
         status_url:
           type: string
           nullable: true
-          description: Convenience URL for polling job status.
-        environment:
-          type: string
-          description: Deployment environment the job was submitted to.
-        no_upload:
-          type: boolean
-          description: Indicates whether the upload step was skipped.
+          description: Path for polling this job's status.
         start_time:
           type: string
           format: date-time
           nullable: true
-          description: Start time reported by the compose runner status endpoint.
-        output:
-          type: object
+          description: When the run started.
+        stop_time:
+          type: string
+          format: date-time
           nullable: true
-          additionalProperties: true
-          description: Raw output payload returned by the compose runner.
+          description: When the run stopped, once it has finished.
+        error:
+          type: string
+          nullable: true
+          description: A message saying why the job did not succeed, when its status is FAILED, TIMED_OUT or ABORTED; null otherwise.
         logs:
           type: array
+          nullable: true
           items:
             $ref: '#/components/schemas/meta-analysis-job-log'
-          description: Aggregated log events returned by the compose runner.
+          description: Log events of the run, reduced to their event names and the details listed in meta-analysis-job-log.
         created_at:
           type: string
           format: date-time
           nullable: true
-          description: Timestamp when the job entry was cached.
+          description: When the job was submitted.
         updated_at:
           type: string
           format: date-time
           nullable: true
-          description: Timestamp when the job entry was last refreshed.
+          description: When the job's status was last refreshed.
+        stale:
+          type: boolean
+          description: Present and true when the latest status or logs could not be fetched and the last known state is returned instead.
     meta-analysis-job-list:
       title: meta-analysis-job-list
       type: object
