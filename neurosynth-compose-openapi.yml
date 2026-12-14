@@ -122,6 +122,7 @@ paths:
         - $ref: '#/components/parameters/description'
         - $ref: '#/components/parameters/sort'
         - $ref: '#/components/parameters/desc'
+        - $ref: '#/components/parameters/user_id'
       tags:
         - compose
         - meta_analyses
