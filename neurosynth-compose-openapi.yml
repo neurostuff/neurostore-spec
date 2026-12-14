@@ -588,6 +588,8 @@ paths:
           in: query
           name: meta_analysis_id
           description: search for results with this meta-analysis id
+        - $ref: '#/components/parameters/page'
+        - $ref: '#/components/parameters/page_size'
     post:
       summary: Create a new meta-analysis result
       responses:
