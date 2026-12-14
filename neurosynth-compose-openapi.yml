@@ -1088,8 +1088,9 @@ paths:
     get:
       summary: List your agent activity
       description: >-
-        The writes made with your agent tokens and API keys, newest first: when, which
-        record, the verified channel (agent-app, on-behalf-of or api-key) and the agent,
+        Your writes, newest first: by default those made with your agent tokens and API
+        keys, and with channel=browser those made in the browser. For each, when, which
+        record, the verified channel (agent-app, on-behalf-of, api-key or browser) and the agent,
         tool and push the client declared in the Neurostore-Agent, Neurostore-Tool and
         Neurostore-Push headers. Only your own writes are listed.
       tags:
@@ -1120,6 +1121,24 @@ paths:
           schema:
             type: string
           description: the Neurostore-Push header the writes carried
+        - name: channel
+          in: query
+          required: false
+          style: form
+          explode: true
+          schema:
+            type: array
+            items:
+              type: string
+              enum:
+                - agent-app
+                - on-behalf-of
+                - api-key
+                - browser
+          description: >-
+            the channels to list; without it, the agent channels (agent-app,
+            on-behalf-of and api-key). browser is the user's own sign-in, as the website
+            uses.
         - name: page
           in: query
           required: false
@@ -1146,7 +1165,8 @@ paths:
       description: >-
         For each given record an agent or API key has written, the number of writes and
         pushes and the first and last write: when, the channel and the declared agent and
-        tool. Records no agent wrote are left out. Readable without signing in.
+        tool. Browser writes are not counted, and records no agent wrote are left out.
+        Readable without signing in.
       tags:
         - compose
         - agent-activity
@@ -1351,6 +1371,7 @@ components:
             - agent-app
             - on-behalf-of
             - api-key
+            - browser
         agent:
           $ref: '#/components/schemas/agent-declared'
         tool:
