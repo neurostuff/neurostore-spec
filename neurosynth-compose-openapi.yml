@@ -1535,7 +1535,8 @@ components:
         One change a person made to a decision a tool made. For kind study, item is
         {stub_id, pmid} and before/after are the record's place on the curation board
         ({column_id, column, exclusion_tag_id, exclusion}). For kind analysis, item is
-        {analysis_id, study_id, column} and before/after are {included}. item, before and
+        {analysis_id, study_id, column, analysis_name, pmid} (the name and the study's PMID
+        find the analysis again after its study is cloned) and before/after are {included}. item, before and
         after are at most 2 KB each.
       required:
         - kind
@@ -1583,6 +1584,23 @@ components:
               type: string
               nullable: true
               description: who made the edit; served only to that person
+            username:
+              type: string
+              nullable: true
+              description: the username of who made the edit
+            channel:
+              type: string
+              nullable: true
+              enum:
+                - browser
+                - agent-app
+                - on-behalf-of
+                - api-key
+                - null
+              description: >-
+                the verified channel of the request that recorded the edit: browser for the
+                website (a person's edit), or an agent's. A tool learns only from a person's
+                edits.
             created_at:
               type: string
               format: date-time
