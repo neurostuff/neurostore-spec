@@ -1010,6 +1010,103 @@ paths:
       tags:
         - compose
         - projects
+  '/projects/{id}/decision-edits':
+    parameters:
+      - schema:
+          type: string
+        name: id
+        in: path
+        required: true
+    get:
+      summary: List a project's decision edits
+      description: >-
+        The changes people made in Compose to decisions a tool made on this project (a
+        study's place on the curation board, an analysis's inclusion in a meta-analysis),
+        oldest first. The tool reads them before its next push, keeps them, and can learn
+        from them. Only the project's owner and admins can read them.
+      tags:
+        - compose
+        - projects
+        - decision-edits
+      security:
+        - JSON-Web-Token: []
+      parameters:
+        - name: kind
+          in: query
+          required: false
+          style: form
+          explode: true
+          schema:
+            type: array
+            items:
+              type: string
+              enum:
+                - study
+                - analysis
+          description: only edits of these kinds
+        - name: since
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date-time
+          description: only edits made after this time
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+        - name: page_size
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 1000
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/decision-edit-list'
+    post:
+      summary: Record decision edits
+      description: >-
+        Records changes a person made to decisions a tool made on this project, as the
+        website does when the tool keeps edits (provenance.managed.keeps is "edits"). The
+        server stamps who and when. Records are never changed or deleted: withdrawing an
+        edit is a later edit back to the tool's value. Only the project's owner and admins
+        can record them.
+      tags:
+        - compose
+        - projects
+        - decision-edits
+      security:
+        - JSON-Web-Token: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - edits
+              properties:
+                edits:
+                  type: array
+                  minItems: 1
+                  maxItems: 500
+                  items:
+                    $ref: '#/components/schemas/decision-edit-input'
+      responses:
+        '200':
+          description: The recorded edits
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/decision-edit-list'
   /neurostore-studies:
     get:
       security:
@@ -1084,6 +1181,118 @@ paths:
       security:
         - JSON-Web-Token: []
       x-internal: true
+  /agent-activity:
+    get:
+      summary: List your agent activity
+      description: >-
+        Your writes, newest first: by default those made with your agent tokens and API
+        keys, and with channel=browser those made in the browser. For each, when, which
+        record, the verified channel (agent-app, on-behalf-of, api-key or browser) and the agent,
+        tool and push the client declared in the Neurostore-Agent, Neurostore-Tool and
+        Neurostore-Push headers. Only your own writes are listed.
+      tags:
+        - compose
+        - agent-activity
+      security:
+        - JSON-Web-Token: []
+      parameters:
+        - name: record_type
+          in: query
+          required: false
+          schema:
+            type: string
+          description: the record's collection, as in its path (e.g. projects, studies)
+        - name: record_id
+          in: query
+          required: false
+          style: form
+          explode: true
+          schema:
+            type: array
+            items:
+              type: string
+          description: one or more record ids
+        - name: push_id
+          in: query
+          required: false
+          schema:
+            type: string
+          description: the Neurostore-Push header the writes carried
+        - name: channel
+          in: query
+          required: false
+          style: form
+          explode: true
+          schema:
+            type: array
+            items:
+              type: string
+              enum:
+                - agent-app
+                - on-behalf-of
+                - api-key
+                - browser
+          description: >-
+            the channels to list; without it, the agent channels (agent-app,
+            on-behalf-of and api-key). browser is the user's own sign-in, as the website
+            uses.
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+        - name: page_size
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 500
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/agent-activity-list'
+  /agent-activity-summaries:
+    get:
+      summary: Summarize agent activity on records
+      description: >-
+        For each given record an agent or API key has written, the number of writes and
+        pushes and the first and last write: when, the channel and the declared agent and
+        tool. Browser writes are not counted, and records no agent wrote are left out.
+        Readable without signing in.
+      tags:
+        - compose
+        - agent-activity
+      security:
+        - JSON-Web-Token: []
+        - {}
+      parameters:
+        - name: record_type
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: record_id
+          in: query
+          required: true
+          style: form
+          explode: true
+          schema:
+            type: array
+            maxItems: 100
+            items:
+              type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/agent-activity-summary-list'
   /tags:
     get:
       summary: Get a list of Tags
@@ -1229,6 +1438,217 @@ paths:
         id: 7f6pld5tq7b3s
 components:
   schemas:
+    agent-declared:
+      title: agent-declared
+      type: object
+      nullable: true
+      description: what the client said about itself; never verified
+      properties:
+        name:
+          type: string
+        version:
+          type: string
+          nullable: true
+        commit:
+          type: string
+          nullable: true
+      x-tags:
+        - agent-activity
+    agent-activity-entry:
+      title: agent-activity-entry
+      type: object
+      properties:
+        at:
+          type: string
+          format: date-time
+          nullable: true
+        channel:
+          type: string
+          enum:
+            - agent-app
+            - on-behalf-of
+            - api-key
+            - browser
+        agent:
+          $ref: '#/components/schemas/agent-declared'
+        tool:
+          $ref: '#/components/schemas/agent-declared'
+        push_id:
+          type: string
+          nullable: true
+      x-tags:
+        - agent-activity
+    agent-activity:
+      title: agent-activity
+      allOf:
+        - $ref: '#/components/schemas/agent-activity-entry'
+        - type: object
+          properties:
+            id:
+              type: integer
+            user_id:
+              type: string
+            method:
+              type: string
+            path:
+              type: string
+            status:
+              type: integer
+            record_type:
+              type: string
+              nullable: true
+            record_id:
+              type: string
+              nullable: true
+            client_id:
+              type: string
+              nullable: true
+              description: the Auth0 application of the token (azp)
+            actor:
+              type: string
+              nullable: true
+              description: the on-behalf-of actor (act.sub), e.g. the MCP server
+            api_key_id:
+              type: string
+              nullable: true
+      x-tags:
+        - agent-activity
+    agent-activity-list:
+      title: agent-activity-list
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/agent-activity'
+        metadata:
+          type: object
+          properties:
+            total_count:
+              type: integer
+      x-tags:
+        - agent-activity
+    decision-edit-input:
+      title: decision-edit-input
+      type: object
+      description: >-
+        One change a person made to a decision a tool made. For kind study, item is
+        {stub_id, pmid} and before/after are the record's place on the curation board
+        ({column_id, column, exclusion_tag_id, exclusion}). For kind analysis, item is
+        {analysis_id, study_id, column, analysis_name, pmid} (the name and the study's PMID
+        find the analysis again after its study is cloned) and before/after are {included}. item, before and
+        after are at most 2 KB each.
+      required:
+        - kind
+        - item
+        - after
+      properties:
+        kind:
+          type: string
+          enum:
+            - study
+            - analysis
+        item:
+          type: object
+          additionalProperties: true
+        before:
+          type: object
+          nullable: true
+          additionalProperties: true
+        after:
+          type: object
+          additionalProperties: true
+        decided_by:
+          type: string
+          nullable: true
+          maxLength: 64
+          description: the tool whose decision this changes, as provenance.managed.by names it
+        note:
+          type: string
+          nullable: true
+          maxLength: 2000
+          description: the person's reason, if they gave one
+      x-tags:
+        - decision-edits
+    decision-edit:
+      title: decision-edit
+      allOf:
+        - $ref: '#/components/schemas/decision-edit-input'
+        - type: object
+          properties:
+            id:
+              type: integer
+            project_id:
+              type: string
+            user_id:
+              type: string
+              nullable: true
+              description: who made the edit; served only to that person
+            username:
+              type: string
+              nullable: true
+              description: the username of who made the edit
+            channel:
+              type: string
+              nullable: true
+              enum:
+                - browser
+                - agent-app
+                - on-behalf-of
+                - api-key
+                - null
+              description: >-
+                the verified channel of the request that recorded the edit: browser for the
+                website (a person's edit), or an agent's. A tool learns only from a person's
+                edits.
+            created_at:
+              type: string
+              format: date-time
+      x-tags:
+        - decision-edits
+    decision-edit-list:
+      title: decision-edit-list
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/decision-edit'
+        metadata:
+          type: object
+          properties:
+            total_count:
+              type: integer
+      x-tags:
+        - decision-edits
+    agent-activity-summary:
+      title: agent-activity-summary
+      type: object
+      properties:
+        record_type:
+          type: string
+        record_id:
+          type: string
+        writes:
+          type: integer
+        pushes:
+          type: integer
+        first:
+          $ref: '#/components/schemas/agent-activity-entry'
+        last:
+          $ref: '#/components/schemas/agent-activity-entry'
+      x-tags:
+        - agent-activity
+    agent-activity-summary-list:
+      title: agent-activity-summary-list
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/agent-activity-summary'
+      x-tags:
+        - agent-activity
     specification:
       title: specification
       type: object
