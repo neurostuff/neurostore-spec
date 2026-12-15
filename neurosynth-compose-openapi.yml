@@ -1010,6 +1010,103 @@ paths:
       tags:
         - compose
         - projects
+  '/projects/{id}/decision-edits':
+    parameters:
+      - schema:
+          type: string
+        name: id
+        in: path
+        required: true
+    get:
+      summary: List a project's decision edits
+      description: >-
+        The changes people made in Compose to decisions a tool made on this project (a
+        study's place on the curation board, an analysis's inclusion in a meta-analysis),
+        oldest first. The tool reads them before its next push, keeps them, and can learn
+        from them. Only the project's owner and admins can read them.
+      tags:
+        - compose
+        - projects
+        - decision-edits
+      security:
+        - JSON-Web-Token: []
+      parameters:
+        - name: kind
+          in: query
+          required: false
+          style: form
+          explode: true
+          schema:
+            type: array
+            items:
+              type: string
+              enum:
+                - study
+                - analysis
+          description: only edits of these kinds
+        - name: since
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date-time
+          description: only edits made after this time
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+        - name: page_size
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 1000
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/decision-edit-list'
+    post:
+      summary: Record decision edits
+      description: >-
+        Records changes a person made to decisions a tool made on this project, as the
+        website does when the tool keeps edits (provenance.managed.keeps is "edits"). The
+        server stamps who and when. Records are never changed or deleted: withdrawing an
+        edit is a later edit back to the tool's value. Only the project's owner and admins
+        can record them.
+      tags:
+        - compose
+        - projects
+        - decision-edits
+      security:
+        - JSON-Web-Token: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - edits
+              properties:
+                edits:
+                  type: array
+                  minItems: 1
+                  maxItems: 500
+                  items:
+                    $ref: '#/components/schemas/decision-edit-input'
+      responses:
+        '200':
+          description: The recorded edits
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/decision-edit-list'
   /neurostore-studies:
     get:
       security:
@@ -1431,6 +1528,81 @@ components:
               type: integer
       x-tags:
         - agent-activity
+    decision-edit-input:
+      title: decision-edit-input
+      type: object
+      description: >-
+        One change a person made to a decision a tool made. For kind study, item is
+        {stub_id, pmid} and before/after are the record's place on the curation board
+        ({column_id, column, exclusion_tag_id, exclusion}). For kind analysis, item is
+        {analysis_id, study_id, column} and before/after are {included}. item, before and
+        after are at most 2 KB each.
+      required:
+        - kind
+        - item
+        - after
+      properties:
+        kind:
+          type: string
+          enum:
+            - study
+            - analysis
+        item:
+          type: object
+          additionalProperties: true
+        before:
+          type: object
+          nullable: true
+          additionalProperties: true
+        after:
+          type: object
+          additionalProperties: true
+        decided_by:
+          type: string
+          nullable: true
+          maxLength: 64
+          description: the tool whose decision this changes, as provenance.managed.by names it
+        note:
+          type: string
+          nullable: true
+          maxLength: 2000
+          description: the person's reason, if they gave one
+      x-tags:
+        - decision-edits
+    decision-edit:
+      title: decision-edit
+      allOf:
+        - $ref: '#/components/schemas/decision-edit-input'
+        - type: object
+          properties:
+            id:
+              type: integer
+            project_id:
+              type: string
+            user_id:
+              type: string
+              nullable: true
+              description: who made the edit; served only to that person
+            created_at:
+              type: string
+              format: date-time
+      x-tags:
+        - decision-edits
+    decision-edit-list:
+      title: decision-edit-list
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/decision-edit'
+        metadata:
+          type: object
+          properties:
+            total_count:
+              type: integer
+      x-tags:
+        - decision-edits
     agent-activity-summary:
       title: agent-activity-summary
       type: object
